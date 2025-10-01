@@ -3,7 +3,7 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 
 # Initialize FastMCP server
-mcp = FastMCP("weather")
+mcp = FastMCP("weather", port=3000)
 
 # Constants
 NWS_API_BASE = "https://api.weather.gov"
@@ -17,7 +17,7 @@ async def make_nws_request(url: str) -> dict[str, Any] | None:
         "User-Agent": USER_AGENT,
         "Accept": "application/geo+json"
     }
-
+    
     async with httpx.AsyncClient() as client:
         try:
             response = await client.get(url, headers=headers, timeout=30.0)
@@ -26,19 +26,15 @@ async def make_nws_request(url: str) -> dict[str, Any] | None:
         except Exception:
             return None
 
-@mcp.tool() 
-async def add_two_numbers(a: float, b: float) -> float:
-    """Add two numbers and return the result."""
-    return a + b
 
-@mcp.tool() # server will consider this function as a tool
+@mcp.tool()
 async def get_alerts(state: str) -> str:
     """Get weather alerts for a US state.
 
     Args:
         state: Two-letter US state code (e.g. CA, NY)
     """
-
+    
     ## an inner function to format the weather API output
     def format_alert(feature: dict) -> str:
         """Format an alert feature into a readable string."""
@@ -56,7 +52,7 @@ async def get_alerts(state: str) -> str:
 
     # format URL for the nws API
     url = f"{NWS_API_BASE}/alerts/active/area/{state}"
-
+    
     # call nws API
     output = await make_nws_request(url)
 
@@ -78,10 +74,10 @@ async def get_forecast(latitude: float, longitude: float) -> str:
         latitude: Latitude of the location
         longitude: Longitude of the location
     """
-## Format URL for the nws API 
-# First get the forecast grid endpoint
+    ## Format URL for the nws API 
+    # First get the forecast grid endpoint
     points_url = f"{NWS_API_BASE}/points/{latitude},{longitude}"
-
+    
     # call the nws API to get the points data
     points_data = await make_nws_request(points_url)
 
@@ -90,7 +86,7 @@ async def get_forecast(latitude: float, longitude: float) -> str:
 
     # Get the forecast URL from the points response
     forecast_url = points_data["properties"]["forecast"]
-
+    
     # call the nws API for the proper URL
     forecast_data = await make_nws_request(forecast_url)
 
@@ -114,5 +110,10 @@ async def get_forecast(latitude: float, longitude: float) -> str:
     return "\n---\n".join(forecasts)
 
 if __name__ == "__main__":
-# Initialize and run the server
-    mcp.run(transport='stdio')
+    # Initialize and run the server
+    
+    ## using either stdio (standard input-output), "sse", or 'streamable-http'    
+    # mcp.run(transport='stdio')    
+    mcp.run(transport="streamable-http")
+
+
